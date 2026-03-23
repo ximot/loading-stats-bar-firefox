@@ -2,11 +2,13 @@
   "manifest_version": 2,
   "name": "Loading Stats Bar",
   "version": "1.0.0",
-  "description": "Beautiful loading progress bar with real-time network stats",
-  "applications": {
+  "description": "Beautiful segmented progress bar with real-time network stats during page loading. Shows bytes, requests, cache hits, and blocked resources per type (DOC, CSS, JS, IMG, FONT, XHR).",
+  "author": "Tomasz Wyderka",
+  "homepage_url": "https://github.com/tomaszwyderka/loading-stats-bar",
+  "browser_specific_settings": {
     "gecko": {
-      "id": "loading-stats-bar@ff-plugin",
-      "strict_min_version": "58.0"
+      "id": "loading-stats-bar@tomaszwyderka",
+      "strict_min_version": "60.0"
     }
   },
   "permissions": [
@@ -32,6 +34,7 @@
     "96": "icons/icon-96.png"
   },
   "options_ui": {
-    "page": "options/options.html"
+    "page": "options/options.html",
+    "browser_style": false
   }
 }
