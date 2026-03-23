@@ -217,13 +217,53 @@
     .lsb-status-icon.lsb-done .lsb-checkmark {
       display: block;
     }
+
+    /* --- Live activity indicator --- */
+    .lsb-live-dot {
+      display: none;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ef5350;
+      animation: lsb-pulse 1.2s ease-in-out infinite;
+    }
+
+    .lsb-status-icon.lsb-live .lsb-spinner {
+      display: none;
+    }
+
+    .lsb-status-icon.lsb-live .lsb-checkmark {
+      display: none;
+    }
+
+    .lsb-status-icon.lsb-live .lsb-live-dot {
+      display: block;
+    }
+
+    @keyframes lsb-pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%      { opacity: 0.4; transform: scale(0.75); }
+    }
+
+    .lsb-live-label {
+      display: none;
+      color: #ef5350;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+
+    .lsb-total.lsb-is-live .lsb-live-label {
+      display: inline;
+    }
   `;
 
   const SIZE_MAP = { compact: 20, normal: 28, large: 36 };
   const STATS_HEIGHT_MAP = { compact: 16, normal: 24, large: 32 };
   const FONT_MAP = { compact: "9px", normal: "10px", large: "12px" };
 
-  let host, shadow, container, barTrack, statsRow, totalBytesEl, totalTimeEl, totalCachedEl, totalBlockedEl, statusIconEl;
+  let host, shadow, container, barTrack, statsRow, totalBytesEl, totalTimeEl, totalCachedEl, totalBlockedEl, statusIconEl, totalEl, liveLabelEl;
   let segmentEls = {};   // cat -> { wrapper, fill }
   let badgeEls = {};     // cat -> { root, count, bytes }
   let elapsedTimer = null;
@@ -344,6 +384,11 @@
     total.appendChild(totalBlockedEl);
     total.appendChild(totalTimeEl);
 
+    liveLabelEl = document.createElement("span");
+    liveLabelEl.className = "lsb-live-label";
+    liveLabelEl.textContent = "LIVE";
+    total.appendChild(liveLabelEl);
+
     statusIconEl = document.createElement("span");
     statusIconEl.className = "lsb-status-icon";
     const spinner = document.createElement("span");
@@ -351,10 +396,14 @@
     const checkmark = document.createElement("span");
     checkmark.className = "lsb-checkmark";
     checkmark.textContent = "\u2714";
+    const liveDot = document.createElement("span");
+    liveDot.className = "lsb-live-dot";
     statusIconEl.appendChild(spinner);
     statusIconEl.appendChild(checkmark);
+    statusIconEl.appendChild(liveDot);
     total.appendChild(statusIconEl);
 
+    totalEl = total;
     statsRow.appendChild(total);
 
     container.appendChild(statsRow);
@@ -392,6 +441,8 @@
     totalBlockedEl.textContent = "";
     totalTimeEl.textContent = "0.0s";
     statusIconEl.classList.remove("lsb-done");
+    statusIconEl.classList.remove("lsb-live");
+    totalEl.classList.remove("lsb-is-live");
 
     currentElapsed = 0;
     if (elapsedTimer) clearInterval(elapsedTimer);
@@ -520,6 +571,39 @@
     totalBlockedEl.textContent = blocked > 0 ? "\u26D4" + blocked + " blocked" : "";
   }
 
+  function liveStart() {
+    if (!container) return;
+    // Cancel pending fade-out — keep bar visible
+    if (fadeOutTimer) { clearTimeout(fadeOutTimer); fadeOutTimer = null; }
+    if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+    container.classList.remove("lsb-fade-out");
+    container.classList.add("lsb-visible");
+    statusIconEl.classList.remove("lsb-done");
+    statusIconEl.classList.add("lsb-live");
+    totalEl.classList.add("lsb-is-live");
+  }
+
+  function liveStop() {
+    if (!container) return;
+    statusIconEl.classList.remove("lsb-live");
+    statusIconEl.classList.add("lsb-done");
+    totalEl.classList.remove("lsb-is-live");
+
+    // Start fade-out timer from now
+    const delay = currentDisplayTime * 1000;
+    if (fadeOutTimer) clearTimeout(fadeOutTimer);
+    if (hideTimer) clearTimeout(hideTimer);
+    fadeOutTimer = setTimeout(() => {
+      if (!isActive) container.classList.add("lsb-fade-out");
+    }, delay);
+    hideTimer = setTimeout(() => {
+      if (!isActive) {
+        container.classList.remove("lsb-visible");
+        container.classList.remove("lsb-fade-out");
+      }
+    }, delay + 1200);
+  }
+
   browser.runtime.onMessage.addListener((msg) => {
     switch (msg.type) {
       case "init":
@@ -533,6 +617,12 @@
         break;
       case "post-update":
         postUpdate(msg);
+        break;
+      case "live-start":
+        liveStart();
+        break;
+      case "live-stop":
+        liveStop();
         break;
     }
   });

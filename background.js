@@ -10,6 +10,8 @@ let settings = {
   barSize: "normal",
   postLoadUpdates: true,
   showBlocked: true,
+  detectLiveActivity: false,
+  liveTimeout: 5,
 };
 
 browser.storage.sync.get(settings).then((s) => { settings = s; });
@@ -70,6 +72,10 @@ function createTabState() {
     totalCached: 0,
     totalBlocked: 0,
     isLoading: false,
+    lastXhrTime: 0,       // timestamp of last XHR/fetch activity
+    liveActive: false,     // currently in live mode
+    liveCheckTimer: null,  // interval for checking live timeout
+    pendingXhr: 0,         // in-flight XHR/fetch requests
     startTime: 0,
     throttleTimer: null,
     contentReady: false,
@@ -131,6 +137,7 @@ function buildMessage(stats) {
       displayTime: settings.displayTime,
       position: settings.position,
       barSize: settings.barSize,
+      detectLiveActivity: settings.detectLiveActivity,
     },
   };
 }
@@ -157,6 +164,33 @@ function scheduleSend(tabId) {
     stats.throttleTimer = null;
     sendStatsToTab(tabId);
   }, 60);
+}
+
+// --- Live activity detection ---
+
+function startLiveCheck(tabId, stats) {
+  if (stats.liveCheckTimer) return;
+  stats.liveCheckTimer = setInterval(() => {
+    const current = tabStats.get(tabId);
+    if (!current || current !== stats) {
+      clearInterval(stats.liveCheckTimer);
+      stats.liveCheckTimer = null;
+      return;
+    }
+    const elapsed = Date.now() - stats.lastXhrTime;
+    const timeout = (settings.liveTimeout || 5) * 1000;
+    if (stats.pendingXhr === 0 && elapsed > timeout) {
+      stats.liveActive = false;
+      clearInterval(stats.liveCheckTimer);
+      stats.liveCheckTimer = null;
+      browser.tabs.sendMessage(tabId, { type: "live-stop" }).catch(() => {});
+    } else {
+      // Send live update with current stats
+      const update = buildMessage(current);
+      update.type = "post-update";
+      browser.tabs.sendMessage(tabId, update).catch(() => {});
+    }
+  }, 500);
 }
 
 // --- Tab lifecycle ---
@@ -207,7 +241,10 @@ browser.tabs.onUpdated.addListener((tabId, changeInfo) => {
 
 browser.tabs.onRemoved.addListener((tabId) => {
   const stats = tabStats.get(tabId);
-  if (stats && stats.throttleTimer) clearTimeout(stats.throttleTimer);
+  if (stats) {
+    if (stats.throttleTimer) clearTimeout(stats.throttleTimer);
+    if (stats.liveCheckTimer) clearInterval(stats.liveCheckTimer);
+  }
   tabStats.delete(tabId);
 });
 
@@ -257,6 +294,17 @@ browser.webRequest.onBeforeRequest.addListener(
     stats.requestTypes.set(details.requestId, cat);
     stats.categories[cat].started++;
     stats.totalStarted++;
+
+    // Track XHR/fetch activity for live detection
+    if (!stats.isLoading && (cat === "xhr") && settings.detectLiveActivity) {
+      stats.pendingXhr++;
+      stats.lastXhrTime = Date.now();
+      if (!stats.liveActive) {
+        stats.liveActive = true;
+        browser.tabs.sendMessage(details.tabId, { type: "live-start" }).catch(() => {});
+        startLiveCheck(details.tabId, stats);
+      }
+    }
 
     // filterResponseData for main_frame only
     if (details.type === "main_frame") {
@@ -315,6 +363,12 @@ browser.webRequest.onCompleted.addListener(
     stats.categories[cat].completed++;
     stats.totalCompleted++;
 
+    // Track XHR completion for live detection
+    if (!stats.isLoading && cat === "xhr" && stats.pendingXhr > 0) {
+      stats.pendingXhr--;
+      stats.lastXhrTime = Date.now();
+    }
+
     if (details.fromCache) {
       stats.categories[cat].cached++;
       stats.totalCached++;
@@ -345,6 +399,11 @@ browser.webRequest.onErrorOccurred.addListener(
     const cat = stats.requestTypes.get(details.requestId) || "other";
     stats.categories[cat].completed++;
     stats.totalCompleted++;
+
+    // Track XHR completion for live detection
+    if (!stats.isLoading && cat === "xhr" && stats.pendingXhr > 0) {
+      stats.pendingXhr--;
+    }
 
     // Detect blocked requests (tracking protection, content blockers)
     const blockedErrors = [

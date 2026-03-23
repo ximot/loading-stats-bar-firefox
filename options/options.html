@@ -8,10 +8,10 @@
 <body>
   <div class="container">
     <h1>Loading Stats Bar</h1>
-    <p class="subtitle">Ustawienia rozszerzenia</p>
+    <p class="subtitle">Extension settings</p>
 
     <div class="setting">
-      <label for="displayTime">Czas wyświetlania po załadowaniu</label>
+      <label for="displayTime">Display time after page load</label>
       <div class="input-row">
         <input type="range" id="displayTime" min="1" max="60" step="1" value="15">
         <span class="value" id="displayTimeValue">15s</span>
@@ -19,36 +19,53 @@
     </div>
 
     <div class="setting">
-      <label for="position">Pozycja paska</label>
+      <label for="position">Bar position</label>
       <select id="position">
-        <option value="top">Góra strony</option>
-        <option value="bottom">Dół strony</option>
+        <option value="top">Top of page</option>
+        <option value="bottom">Bottom of page</option>
       </select>
     </div>
 
     <div class="setting">
-      <label for="barSize">Rozmiar paska</label>
+      <label for="barSize">Bar size</label>
       <select id="barSize">
-        <option value="compact">Kompaktowy (20px)</option>
-        <option value="normal" selected>Normalny (28px)</option>
-        <option value="large">Duży (36px)</option>
+        <option value="compact">Compact (20px)</option>
+        <option value="normal" selected>Normal (28px)</option>
+        <option value="large">Large (36px)</option>
       </select>
     </div>
 
     <div class="setting">
       <label for="postLoadUpdates">
         <input type="checkbox" id="postLoadUpdates" checked>
-        Aktualizuj statystyki po załadowaniu strony
+        Update stats after page load
       </label>
-      <p class="hint">Liczy zasoby ładowane po onload (lazy images, XHR, itp.)</p>
+      <p class="hint">Counts resources loaded after onload (lazy images, XHR, etc.)</p>
     </div>
 
     <div class="setting">
       <label for="showBlocked">
         <input type="checkbox" id="showBlocked" checked>
-        Pokaż zablokowane requesty
+        Show blocked requests
       </label>
-      <p class="hint">Wyświetla liczbę requestów zablokowanych przez tracking protection</p>
+      <p class="hint">Display count of requests blocked by tracking protection</p>
+    </div>
+
+    <div class="setting">
+      <label for="detectLiveActivity">
+        <input type="checkbox" id="detectLiveActivity">
+        Detect Live Activity
+      </label>
+      <p class="hint">Keep the bar visible while the page is actively fetching data via XHR/fetch (infinite scroll, real-time feeds, polling). Bar stays open until activity stops.</p>
+    </div>
+
+    <div class="setting" id="liveTimeoutSetting" style="display:none;">
+      <label for="liveTimeout">Live activity timeout</label>
+      <div class="input-row">
+        <input type="range" id="liveTimeout" min="3" max="30" step="1" value="5">
+        <span class="value" id="liveTimeoutValue">5s</span>
+      </div>
+      <p class="hint">Hide bar after no XHR/fetch activity for this duration</p>
     </div>
 
     <div class="status" id="status"></div>
