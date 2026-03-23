@@ -13,6 +13,7 @@
     "webRequest",
     "webRequestBlocking",
     "tabs",
+    "storage",
     "<all_urls>"
   ],
   "background": {
@@ -29,5 +30,8 @@
   "icons": {
     "48": "icons/icon-48.png",
     "96": "icons/icon-96.png"
+  },
+  "options_ui": {
+    "page": "options/options.html"
   }
 }

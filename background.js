@@ -3,6 +3,22 @@
 
 const tabStats = new Map();
 
+// Settings with defaults
+let settings = {
+  displayTime: 15,
+  position: "top",
+  barSize: "normal",
+  postLoadUpdates: true,
+  showBlocked: true,
+};
+
+browser.storage.sync.get(settings).then((s) => { settings = s; });
+browser.storage.onChanged.addListener((changes) => {
+  for (const [key, { newValue }] of Object.entries(changes)) {
+    if (key in settings) settings[key] = newValue;
+  }
+});
+
 // Resource type categories
 const TYPE_MAP = {
   main_frame: "doc",
@@ -108,9 +124,14 @@ function buildMessage(stats) {
     totalCompleted: stats.totalCompleted,
     totalStarted: stats.totalStarted,
     totalCached: stats.totalCached,
-    totalBlocked: stats.totalBlocked,
+    totalBlocked: settings.showBlocked ? stats.totalBlocked : 0,
     elapsed: Date.now() - stats.startTime,
     categories: buildCategorySummary(stats),
+    settings: {
+      displayTime: settings.displayTime,
+      position: settings.position,
+      barSize: settings.barSize,
+    },
   };
 }
 
@@ -165,19 +186,21 @@ browser.tabs.onUpdated.addListener((tabId, changeInfo) => {
         browser.tabs.sendMessage(tabId, msg).catch(() => {});
       }
 
-      // Keep sending post-load updates for 10s (lazy-loaded resources)
-      let postLoadUpdates = 0;
-      const postLoadTimer = setInterval(() => {
-        postLoadUpdates++;
-        const current = tabStats.get(tabId);
-        if (!current || current !== stats || postLoadUpdates > 20) {
-          clearInterval(postLoadTimer);
-          return;
-        }
-        const update = buildMessage(current);
-        update.type = "post-update";
-        browser.tabs.sendMessage(tabId, update).catch(() => {});
-      }, 500);
+      // Keep sending post-load updates (lazy-loaded resources)
+      if (settings.postLoadUpdates) {
+        let postLoadUpdates = 0;
+        const postLoadTimer = setInterval(() => {
+          postLoadUpdates++;
+          const current = tabStats.get(tabId);
+          if (!current || current !== stats || postLoadUpdates > 20) {
+            clearInterval(postLoadTimer);
+            return;
+          }
+          const update = buildMessage(current);
+          update.type = "post-update";
+          browser.tabs.sendMessage(tabId, update).catch(() => {});
+        }, 500);
+      }
     }
   }
 });

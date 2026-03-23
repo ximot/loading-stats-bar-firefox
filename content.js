@@ -176,12 +176,37 @@
     }
   `;
 
+  const SIZE_MAP = { compact: 20, normal: 28, large: 36 };
+  const STATS_HEIGHT_MAP = { compact: 16, normal: 24, large: 32 };
+  const FONT_MAP = { compact: "9px", normal: "10px", large: "12px" };
+
   let host, shadow, container, barTrack, statsRow, totalBytesEl, totalTimeEl, totalCachedEl, totalBlockedEl;
   let segmentEls = {};   // cat -> { wrapper, fill }
   let badgeEls = {};     // cat -> { root, count, bytes }
   let elapsedTimer = null;
   let currentElapsed = 0;
   let isActive = false;
+  let fadeOutTimer = null;
+  let hideTimer = null;
+  let currentDisplayTime = 15;
+
+  function applySettings(s) {
+    if (!s || !host) return;
+    const size = SIZE_MAP[s.barSize] || 28;
+    const statsH = STATS_HEIGHT_MAP[s.barSize] || 24;
+    const fontSize = FONT_MAP[s.barSize] || "10px";
+    host.style.height = size + "px";
+    if (statsRow) {
+      statsRow.style.height = statsH + "px";
+      statsRow.style.fontSize = fontSize;
+    }
+
+    const pos = s.position || "top";
+    host.style.top = pos === "top" ? "0" : "auto";
+    host.style.bottom = pos === "bottom" ? "0" : "auto";
+
+    if (s.displayTime) currentDisplayTime = s.displayTime;
+  }
 
   function createUI() {
     host = document.createElement("lsb-host");
@@ -292,6 +317,8 @@
   function showBar() {
     if (!container) return;
     isActive = true;
+    if (fadeOutTimer) { clearTimeout(fadeOutTimer); fadeOutTimer = null; }
+    if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
     container.classList.remove("lsb-fade-out");
     container.classList.add("lsb-visible");
 
@@ -320,6 +347,7 @@
 
   function updateStats(msg) {
     if (!container) return;
+    if (msg.settings) applySettings(msg.settings);
     const cats = msg.categories || {};
     const totalStarted = msg.totalStarted || 0;
     const totalBytes = msg.totalBytes || 0;
@@ -359,6 +387,7 @@
 
   function completeBar(msg) {
     if (!container) return;
+    if (msg.settings) applySettings(msg.settings);
     isActive = false;
 
     if (elapsedTimer) {
@@ -388,16 +417,20 @@
     totalBlockedEl.textContent = blocked > 0 ? "\u26D4" + blocked + " blocked" : "";
     totalTimeEl.textContent = ((msg.elapsed || 0) / 1000).toFixed(1) + "s";
 
-    setTimeout(() => {
-      if (!isActive) container.classList.add("lsb-fade-out");
-    }, 15000);
+    if (fadeOutTimer) clearTimeout(fadeOutTimer);
+    if (hideTimer) clearTimeout(hideTimer);
 
-    setTimeout(() => {
+    const delay = currentDisplayTime * 1000;
+    fadeOutTimer = setTimeout(() => {
+      if (!isActive) container.classList.add("lsb-fade-out");
+    }, delay);
+
+    hideTimer = setTimeout(() => {
       if (!isActive) {
         container.classList.remove("lsb-visible");
         container.classList.remove("lsb-fade-out");
       }
-    }, 16200);
+    }, delay + 1200);
   }
 
   // --- Init ---
