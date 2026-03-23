@@ -60,6 +60,20 @@
       transition: opacity 0.6s ease 0.5s, transform 0.6s ease 0.5s;
     }
 
+    /* Bottom position: flip slide direction */
+    .lsb-container[data-pos="bottom"] {
+      transform: translateY(100%);
+    }
+    .lsb-container[data-pos="bottom"].lsb-visible {
+      transform: translateY(0);
+    }
+    .lsb-container[data-pos="bottom"].lsb-fade-out {
+      transform: translateY(100%);
+    }
+    .lsb-container[data-pos="bottom"] .lsb-bar-track {
+      order: 1;
+    }
+
     /* --- Segmented bar --- */
     .lsb-bar-track {
       display: flex;
@@ -287,7 +301,13 @@
 
     const pos = s.position || "top";
     host.style.top = pos === "top" ? "0" : "auto";
-    host.style.bottom = pos === "bottom" ? "0" : "auto";
+    // 26px offset to clear Firefox status bar ("Loading...")
+    host.style.bottom = pos === "bottom" ? "26px" : "auto";
+
+    // Flip animation direction for bottom position
+    if (container) {
+      container.dataset.pos = pos;
+    }
 
     if (s.displayTime) currentDisplayTime = s.displayTime;
   }
