@@ -174,13 +174,56 @@
       color: #ef9a9a;
       opacity: 0.8;
     }
+
+    /* --- Status icon --- */
+    .lsb-status-icon {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+      position: relative;
+    }
+
+    .lsb-spinner {
+      width: 12px;
+      height: 12px;
+      border: 2px solid rgba(79, 195, 247, 0.2);
+      border-top-color: #4fc3f7;
+      border-radius: 50%;
+      animation: lsb-spin 0.8s linear infinite;
+    }
+
+    @keyframes lsb-spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .lsb-checkmark {
+      display: none;
+      color: #66bb6a;
+      font-size: 14px;
+      line-height: 14px;
+      animation: lsb-pop 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    @keyframes lsb-pop {
+      0%   { transform: scale(0); opacity: 0; }
+      60%  { transform: scale(1.3); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .lsb-status-icon.lsb-done .lsb-spinner {
+      display: none;
+    }
+
+    .lsb-status-icon.lsb-done .lsb-checkmark {
+      display: block;
+    }
   `;
 
   const SIZE_MAP = { compact: 20, normal: 28, large: 36 };
   const STATS_HEIGHT_MAP = { compact: 16, normal: 24, large: 32 };
   const FONT_MAP = { compact: "9px", normal: "10px", large: "12px" };
 
-  let host, shadow, container, barTrack, statsRow, totalBytesEl, totalTimeEl, totalCachedEl, totalBlockedEl;
+  let host, shadow, container, barTrack, statsRow, totalBytesEl, totalTimeEl, totalCachedEl, totalBlockedEl, statusIconEl;
   let segmentEls = {};   // cat -> { wrapper, fill }
   let badgeEls = {};     // cat -> { root, count, bytes }
   let elapsedTimer = null;
@@ -300,6 +343,18 @@
     total.appendChild(totalCachedEl);
     total.appendChild(totalBlockedEl);
     total.appendChild(totalTimeEl);
+
+    statusIconEl = document.createElement("span");
+    statusIconEl.className = "lsb-status-icon";
+    const spinner = document.createElement("span");
+    spinner.className = "lsb-spinner";
+    const checkmark = document.createElement("span");
+    checkmark.className = "lsb-checkmark";
+    checkmark.textContent = "\u2714";
+    statusIconEl.appendChild(spinner);
+    statusIconEl.appendChild(checkmark);
+    total.appendChild(statusIconEl);
+
     statsRow.appendChild(total);
 
     container.appendChild(statsRow);
@@ -336,6 +391,7 @@
     totalCachedEl.textContent = "";
     totalBlockedEl.textContent = "";
     totalTimeEl.textContent = "0.0s";
+    statusIconEl.classList.remove("lsb-done");
 
     currentElapsed = 0;
     if (elapsedTimer) clearInterval(elapsedTimer);
@@ -389,6 +445,7 @@
     if (!container) return;
     if (msg.settings) applySettings(msg.settings);
     isActive = false;
+    statusIconEl.classList.add("lsb-done");
 
     if (elapsedTimer) {
       clearInterval(elapsedTimer);
