@@ -4,10 +4,10 @@
   "version": "1.0.0",
   "description": "Beautiful segmented progress bar with real-time network stats during page loading. Shows bytes, requests, cache hits, and blocked resources per type (DOC, CSS, JS, IMG, FONT, XHR).",
   "author": "Tomasz Wyderka",
-  "homepage_url": "https://github.com/tomaszwyderka/loading-stats-bar",
+  "homepage_url": "https://github.com/ximot/loading-stats-bar-firefox",
   "browser_specific_settings": {
     "gecko": {
-      "id": "loading-stats-bar@tomaszwyderka",
+      "id": "loading-stats-bar@ximot",
       "strict_min_version": "60.0"
     }
   },
