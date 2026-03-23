@@ -30,7 +30,8 @@
       right: 0;
       height: 28px;
       z-index: 2147483647;
-      pointer-events: none;
+      pointer-events: auto;
+      cursor: pointer;
       font-family: "SF Mono", "Fira Code", "Cascadia Code", Consolas, monospace;
     }
 
@@ -625,6 +626,19 @@
         liveStop();
         break;
     }
+  });
+
+  // Click to dismiss
+  host.addEventListener("click", () => {
+    isActive = false;
+    if (fadeOutTimer) { clearTimeout(fadeOutTimer); fadeOutTimer = null; }
+    if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+    if (elapsedTimer) { clearInterval(elapsedTimer); elapsedTimer = null; }
+    container.classList.add("lsb-fade-out");
+    setTimeout(() => {
+      container.classList.remove("lsb-visible");
+      container.classList.remove("lsb-fade-out");
+    }, 800);
   });
 
   browser.runtime.sendMessage({ type: "content-ready" }).catch(() => {});
